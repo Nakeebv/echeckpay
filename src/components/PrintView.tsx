@@ -64,10 +64,10 @@ export default function PrintView({
           </div>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-600">
             In the browser print dialog choose <strong>Letter</strong>, <strong>Scale: 100% / Actual
-            size</strong> (never &ldquo;Fit to page&rdquo;), <strong>margins: none</strong> and turn
-            <strong> background graphics ON</strong>. Cut along the dashed{" "}
-            <strong>✂ DETACH HERE</strong> lines to separate the check from the sheet — the reverse
-            page carries the same guides so both sides cut in register.
+            size</strong> (never &ldquo;Fit to page&rdquo;), <strong>margins: none</strong>, and
+            <strong> background graphics ON</strong>. For automatic duplex, select
+            <strong> flip on long edge</strong>. Reverse positions are mirrored for registration.
+            Cut along the dashed <strong>✂ DETACH HERE</strong> guides after printing.
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
