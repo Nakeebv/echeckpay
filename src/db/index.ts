@@ -15,7 +15,7 @@ import pg from "pg";
  * connections (so parallel queries stay parallel) and closes them a moment
  * after the request's last query settles.
  */
-function resolveConnectionString(): string {
+function resolveConnection(): { connectionString: string; isLocal: boolean } {
   try {
     const { getCloudflareContext } =
       require("@opennextjs/cloudflare") as typeof import("@opennextjs/cloudflare");
@@ -23,34 +23,39 @@ function resolveConnectionString(): string {
       | { HYPERDRIVE?: { connectionString?: string } }
       | undefined;
     if (env?.HYPERDRIVE?.connectionString) {
-      return env.HYPERDRIVE.connectionString;
+      const connectionString = env.HYPERDRIVE.connectionString;
+      return {
+        connectionString,
+        isLocal: /localhost|127\\.0\\.0\\.1/.test(connectionString),
+      };
     }
   } catch {
-    // Not running inside a Workers request — fall through to DATABASE_URL.
+    // Local development/build: use DATABASE_URL when a database query runs.
   }
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL is required");
-  }
-  return databaseUrl;
-}
 
-const databaseUrl = resolveConnectionString();
-const isLocalDatabase = /localhost|127\.0\.0\.1/.test(databaseUrl);
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("HYPERDRIVE binding or DATABASE_URL is required");
+  }
+  return {
+    connectionString,
+    isLocal: /localhost|127\\.0\\.0\\.1/.test(connectionString),
+  };
+}
 
 type DrizzleDb = NodePgDatabase<Record<string, never>>;
 
 function newClient(): pg.Client {
+  const { connectionString, isLocal } = resolveConnection();
   return new pg.Client({
-    connectionString: databaseUrl,
-    // Supabase requires SSL; the sslmode in the URL controls verification.
-    // A localhost dev URL carries no sslmode, so it connects unencrypted.
-    ssl: isLocalDatabase ? undefined : { rejectUnauthorized: false },
+    connectionString,
+    // Hyperdrive handles the secure upstream connection. Keep local dev
+    // unencrypted only for localhost; use TLS for remote PostgreSQL URLs.
+    ssl: isLocal ? undefined : { rejectUnauthorized: false },
     statement_timeout: 10_000,
     query_timeout: 15_000,
   });
 }
-
 async function closeClient(client: pg.Client): Promise<void> {
   try {
     await Promise.resolve(client.end());
