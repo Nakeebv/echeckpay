@@ -2,20 +2,11 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 
 /**
- * Connection source:
- *  - Cloudflare Workers: DATABASE_URL secret (e.g. a Supabase session pooler)
- *    — or the HYPERDRIVE binding if one is attached (see wrangler.jsonc).
- *  - Local dev / build: DATABASE_URL from .env (e.g. a local Postgres, no SSL).
- *
- * Workers runtime constraints: I/O objects (sockets) created inside one
- * request may not be used by another, so long-lived pools are not viable.
- * What IS safe is reusing sockets for the whole lifetime of a single request.
- * That matters a lot: a fresh TCP + auth handshake to the database costs many
- * times a single query. Each request therefore keeps a small pool of
- * connections (so parallel queries stay parallel) and closes them a moment
- * after the request's last query settles.
+ * Resolve the binding at connection creation time, not module initialization.
+ * OpenNext installs the Cloudflare request context per request; reading it at
+ * module scope can miss the binding and accidentally select DATABASE_URL.
  */
-function resolveConnectionString(): string {
+function resolveConnection(): { connectionString: string; isLocal: boolean } {
   try {
     const { getCloudflareContext } =
       require("@opennextjs/cloudflare") as typeof import("@opennextjs/cloudflare");
@@ -23,29 +14,35 @@ function resolveConnectionString(): string {
       | { HYPERDRIVE?: { connectionString?: string } }
       | undefined;
     if (env?.HYPERDRIVE?.connectionString) {
-      return env.HYPERDRIVE.connectionString;
+      const connectionString = env.HYPERDRIVE.connectionString;
+      return {
+        connectionString,
+        isLocal: /localhost|127\\.0\\.0\\.1/.test(connectionString),
+      };
     }
   } catch {
-    // Not running inside a Workers request — fall through to DATABASE_URL.
+    // Local development/build: use DATABASE_URL from the environment.
   }
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL is required");
-  }
-  return databaseUrl;
-}
 
-const databaseUrl = resolveConnectionString();
-const isLocalDatabase = /localhost|127\.0\.0\.1/.test(databaseUrl);
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("HYPERDRIVE binding or DATABASE_URL is required");
+  }
+  return {
+    connectionString,
+    isLocal: /localhost|127\\.0\\.0\\.1/.test(connectionString),
+  };
+}
 
 type DrizzleDb = NodePgDatabase<Record<string, never>>;
 
 function newClient(): pg.Client {
+  const { connectionString, isLocal } = resolveConnection();
   return new pg.Client({
-    connectionString: databaseUrl,
-    // Supabase requires SSL; the sslmode in the URL controls verification.
-    // A localhost dev URL carries no sslmode, so it connects unencrypted.
-    ssl: isLocalDatabase ? undefined : { rejectUnauthorized: false },
+    connectionString,
+    // Hyperdrive supplies the secure upstream connection. Keep local dev
+    // unencrypted only for localhost; use TLS for every remote PostgreSQL URL.
+    ssl: isLocal ? undefined : { rejectUnauthorized: false },
     statement_timeout: 10_000,
     query_timeout: 15_000,
   });
@@ -81,10 +78,10 @@ type RequestConn = {
 };
 
 const requestPools = new Map<object, RequestConn[]>();
-const MAX_PER_REQUEST = 4; // keeps parallel reads parallel without opening a socket per query
-const MAX_POOLS = 64; // cap so an isolate can never accumulate requests' pools
-const IDLE_CLOSE_MS = 300; // close a connection once a request stops querying
-const MAX_CONN_LIFETIME_MS = 20_000; // absolute safety cap
+const MAX_PER_REQUEST = 4;
+const MAX_POOLS = 64;
+const IDLE_CLOSE_MS = 300;
+const MAX_CONN_LIFETIME_MS = 20_000;
 
 function requestContext(): RequestContext | null {
   try {
@@ -150,13 +147,11 @@ function createConn(
     if (conn.inflight === 0) dropConn(conn);
   }, MAX_CONN_LIFETIME_MS);
   if (pool) pool.push(conn);
-  // Keep the request's I/O context alive until cleanup runs, so closing the
-  // socket is always permitted (even if the response already finished).
   if (waitUntil) {
     try {
       waitUntil(conn.done.catch(() => {}));
     } catch {
-      /* waitUntil unavailable — idle timer still closes the socket */
+      /* idle timer still closes the socket */
     }
   }
   return conn;
@@ -166,10 +161,7 @@ function acquireConn(): RequestConn {
   const cf = requestContext();
   const key = cf?.ctx && typeof cf.ctx === "object" ? (cf.ctx as object) : null;
 
-  if (!key) {
-    // No request context (build / plain node dev): a short-lived connection.
-    return createConn(null, null);
-  }
+  if (!key) return createConn(null, null);
 
   let pool = requestPools.get(key);
   if (!pool) {
@@ -178,13 +170,11 @@ function acquireConn(): RequestConn {
     requestPools.set(key, pool);
   }
 
-  // Prefer an idle, open connection so its handshake is amortised.
   let conn = pool.find((c) => !c.closed && c.inflight === 0);
   if (!conn) {
     if (pool.length < MAX_PER_REQUEST) {
       conn = createConn(pool, key, cf?.ctx?.waitUntil);
     } else {
-      // All busy — queue on the least-loaded one (pg serialises per socket).
       conn = pool.reduce((a, b) => (b.inflight < a.inflight ? b : a));
       conn.inflight += 1;
     }
@@ -214,7 +204,6 @@ function releaseConn(conn: RequestConn): void {
 
 const TERMINAL_PROPS = new Set(["then", "catch", "finally", "execute", "all"]);
 
-/** Wrap a drizzle builder so its terminal await releases the connection. */
 function wrapChainable(value: unknown, conn: RequestConn): unknown {
   if (value === null || (typeof value !== "object" && typeof value !== "function")) {
     return value;
@@ -252,7 +241,6 @@ function makeDbProxy(): DrizzleDb {
         const instance = drizzle(conn.client);
         const value = Reflect.get(instance as object, prop).apply(instance, args);
         if (value && typeof (value as { then?: unknown }).then === "function") {
-          // promise-returning methods (execute / transaction / ...returning())
           return (async () => {
             try {
               await conn.connected;
@@ -262,7 +250,6 @@ function makeDbProxy(): DrizzleDb {
             }
           })();
         }
-        // query builder — release the connection once the chain settles
         return wrapChainable(value, conn);
       };
     },
