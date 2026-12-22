@@ -17,7 +17,7 @@ function resolveConnection(): { connectionString: string; isLocal: boolean } {
       const connectionString = env.HYPERDRIVE.connectionString;
       return {
         connectionString,
-        isLocal: /localhost|127\\.0\\.0\\.1/.test(connectionString),
+        isLocal: /localhost|127\.0\.0\.1/.test(connectionString),
       };
     }
   } catch {
@@ -30,7 +30,7 @@ function resolveConnection(): { connectionString: string; isLocal: boolean } {
   }
   return {
     connectionString,
-    isLocal: /localhost|127\\.0\\.0\\.1/.test(connectionString),
+    isLocal: /localhost|127\.0\.0\.1/.test(connectionString),
   };
 }
 
