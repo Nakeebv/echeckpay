@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckBack, CheckSheet, SheetDetachGuides, type CheckAccountView, type CheckView } from "@/components/CheckDocument";
+import { CheckBack, CheckSheet, SheetDetachGuides, type CheckAccountView, type CheckView, type CheckBackDesign } from "@/components/CheckDocument";
 import { getLayout, type LayoutId } from "@/lib/layouts";
 
 /**
@@ -33,6 +33,7 @@ export default function PrintView({
   clean?: boolean;
 }) {
   const [includeBack, setIncludeBack] = useState(true);
+  const [backDesign, setBackDesign] = useState<CheckBackDesign>("standard");
   const [copies, setCopies] = useState(1);
   const layout = getLayout(layoutId);
 
@@ -74,6 +75,15 @@ export default function PrintView({
           />
           Include reverse page
         </label>
+        {includeBack ? (
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            Back design
+            <select value={backDesign} onChange={(e) => setBackDesign(e.target.value as CheckBackDesign)} className="rounded border border-slate-300 bg-white px-2 py-1">
+              <option value="standard">Standard check back (recommended)</option>
+              <option value="legacy">Original eCheckPay back</option>
+            </select>
+          </label>
+        ) : null}
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
           Instruments on sheet
           <input
@@ -159,16 +169,12 @@ export default function PrintView({
               >
                 {/* identical cut guides so the reverse cuts in register */}
                 <SheetDetachGuides layout={layout} />
-                {/* same x/top as the fronts so duplex re-feed lines up */}
-                <div
-                  style={{
-                    position: "absolute",
-                    left: `${layout.offsets[0][0]}in`,
-                    top: `${layout.offsets[0][1]}in`,
-                  }}
-                >
-                  <CheckBack account={account} check={check} layoutId={layoutId} />
-                </div>
+                {/* Reverse side positions mirror the front sheet. */}
+                {layout.offsets.slice(0, Math.min(copies, layout.offsets.length)).map((offset, index) => (
+                  <div key={index} style={{ position:"absolute", left:`${offset[0]}in`, top:`${offset[1]}in` }}>
+                    <CheckBack account={account} check={check} layoutId={layoutId} design={backDesign} />
+                  </div>
+                ))}
               </div>
             </div>
           ) : null}
