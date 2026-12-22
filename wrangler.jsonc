@@ -23,19 +23,4 @@
     }
   ]
 
-  // ── Database (production) ────────────────────────────────────────────────
-  // The edge cannot reach a localhost Postgres. Create a hosted Postgres
-  // (e.g. Neon / Supabase), then register it with Hyperdrive:
-  //
-  //   npx wrangler hyperdrive create echeckpay-db \
-  //     --connection-string="postgres://user:pass@host/db?sslmode=require"
-  //
-  // ...and uncomment the block below, replacing <HYPERDRIVE_ID>:
-  //
-  // "hyperdrive": [
-  //   {
-  //     "binding": "HYPERDRIVE",
-  //     "id": "<HYPERDRIVE_ID>"
-  //   }
-  // ]
 }
