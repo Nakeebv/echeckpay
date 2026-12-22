@@ -4,32 +4,19 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Run the Worker in the data center closest to the database (probed over
-  // TCP). This app is DB-bound: every page makes several round trips, so
-  // collapsing the Worker→DB distance beats edge locality. Free on all plans.
-  // (mode "smart" only inspects fetch() subrequests, so it stayed local.)
-  "placement": { "host": "aws-0-eu-north-1.pooler.supabase.com:5432" },
+  // Place the Worker near the Neon PostgreSQL origin to reduce database round-trip latency.
+  "placement": { "host": "ep-old-wind-bogf30tz.c-11.us-east-2.aws.neon.tech:5432" },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
   "observability": {
     "enabled": true
-  }
-
-  // ── Database (production) ────────────────────────────────────────────────
-  // The edge cannot reach a localhost Postgres. Create a hosted Postgres
-  // (e.g. Neon / Supabase), then register it with Hyperdrive:
-  //
-  //   npx wrangler hyperdrive create echeckpay-db \
-  //     --connection-string="postgres://user:pass@host/db?sslmode=require"
-  //
-  // ...and uncomment the block below, replacing <HYPERDRIVE_ID>:
-  //
-  // "hyperdrive": [
-  //   {
-  //     "binding": "HYPERDRIVE",
-  //     "id": "<HYPERDRIVE_ID>"
-  //   }
-  // ]
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "44fcec4515b64d9294cd2b3aab3a4280"
+    }
+  ]
 }
