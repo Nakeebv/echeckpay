@@ -1702,26 +1702,34 @@ function LegacyCheckBack({
 export type CheckBackDesign = "standard" | "legacy";
 
 /** Personal and business reverses use distinct endorsement proportions and labels. */
+export type CheckBackDesign = "standard" | "legacy";
+
+/**
+ * Plain, high-contrast reverse. Personal and business stocks keep separate
+ * sizing/typography while using a conservative right-edge endorsement strip.
+ * The rest of the reverse is intentionally left open for bank processing.
+ */
 export function CheckBack({ account, check, layoutId, design = "standard" }: {
   account: CheckAccountView; check: CheckView; layoutId: LayoutId; design?: CheckBackDesign;
 }) {
   if (design === "legacy") return <LegacyCheckBack account={account} check={check} layoutId={layoutId} />;
   const layout = LAYOUTS[layoutId] ?? getLayout(layoutId);
   const personal = layoutId === "wallet" || layoutId === "wallet3";
-  const margin = personal ? 0.14 : 0.18;
-  const endorsementWidth = Math.min(layout.width - margin * 2, personal ? 3.15 : 4.25);
-  const endorsementHeight = personal ? 1.05 : 1.18;
-  const dividerY = personal ? 1.43 : 1.58;
+  const margin = personal ? 0.12 : 0.16;
+  const stripWidth = personal ? 1.38 : 1.48;
+  const stripHeight = layout.height - margin * 2;
+  const fontSize = personal ? "6.4pt" : "7.2pt";
+  const labelSize = personal ? "4.2pt" : "4.8pt";
+  const lineTops = personal ? [0.58, 1.18, 1.78] : [0.72, 1.42, 2.12, 2.82];
   return (
     <div className={personal ? "check-back check-back-personal" : "check-back check-back-business"} style={{ position:"relative", width:IN(layout.width), height:IN(layout.height), boxSizing:"border-box", overflow:"hidden", background:"#fff", color:"#111827", fontFamily:"Arial, Helvetica, sans-serif", printColorAdjust:"exact", WebkitPrintColorAdjust:"exact" }}>
-      <div style={{ position:"absolute", left:IN(margin), top:IN(margin), width:IN(endorsementWidth), height:IN(endorsementHeight), boxSizing:"border-box", border:"1.4px solid #111827", padding:personal ? "0.08in 0.1in" : "0.1in 0.13in", background:"#fff" }}>
-        <div style={{ fontSize:personal ? "7pt" : "8pt", lineHeight:1.1, fontWeight:800, letterSpacing:"0.07em", color:"#111827" }}>{personal ? "ENDORSE HERE" : "BUSINESS CHECK — ENDORSE HERE"}</div>
-        <div style={{ position:"absolute", left:IN(0.12), right:IN(0.12), bottom:IN(0.24), borderBottom:"1px solid #374151" }} />
-        <div style={{ position:"absolute", left:IN(0.12), bottom:IN(0.09), fontSize:personal ? "5pt" : "5.5pt", fontWeight:600, color:"#374151" }}>PAYEE SIGNATURE</div>
+      <div style={{ position:"absolute", top:IN(margin), right:IN(margin), width:IN(stripWidth), height:IN(stripHeight), boxSizing:"border-box", border:"1.35px solid #111827", padding:personal ? "0.07in" : "0.09in", background:"#fff" }}>
+        <div style={{ fontSize, lineHeight:1.1, fontWeight:800, letterSpacing:"0.045em", color:"#111827", textAlign:"center" }}>ENDORSE HERE</div>
+        {lineTops.map((top) => (
+          <div key={top} style={{ position:"absolute", left:IN(0.08), right:IN(0.08), top:IN(top), borderBottom:"1px solid #374151" }} />
+        ))}
+        <div style={{ position:"absolute", left:IN(0.06), right:IN(0.06), bottom:IN(0.07), fontSize:labelSize, lineHeight:1.1, color:"#374151", textAlign:"center", fontWeight:600 }}>DO NOT WRITE BELOW</div>
       </div>
-      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), top:IN(dividerY), borderTop:"1.5px solid #111827" }} />
-      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), top:IN(dividerY + 0.045), textAlign:"center", fontSize:personal ? "5.1pt" : "5.8pt", lineHeight:1.2, fontWeight:700, letterSpacing:"0.035em", color:"#111827", whiteSpace:"nowrap" }}>DO NOT WRITE, STAMP OR SIGN BELOW THIS LINE</div>
-      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), bottom:IN(0.1), textAlign:"center", fontSize:personal ? "4.6pt" : "5pt", letterSpacing:"0.045em", fontWeight:700, color:"#374151" }}>{personal ? "RESERVED FOR FINANCIAL INSTITUTION USE" : "BUSINESS CHECK — FINANCIAL INSTITUTION PROCESSING AREA"}</div>
     </div>
   );
 }
