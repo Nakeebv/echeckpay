@@ -37,6 +37,8 @@ export default function PrintView({
   const [copies, setCopies] = useState(1);
   const layout = getLayout(layoutId);
   const personalCheck = layoutId === "wallet" || layoutId === "wallet3";
+  // On a long-edge duplex turn, the back is viewed from the opposite side.
+  // Mirror the check positions (not the artwork) so the reverse registers over the front.
 
   const dead = status === "void" || status === "stopped";
   const specimen = status === "cleared";
@@ -169,13 +171,16 @@ export default function PrintView({
                 }}
               >
                 {/* identical cut guides so the reverse cuts in register */}
-                <SheetDetachGuides layout={layout} />
-                {/* Reverse side positions mirror the front sheet. */}
-                {layout.offsets.slice(0, Math.min(copies, layout.offsets.length)).map((offset, index) => (
-                  <div key={index} style={{ position:"absolute", left:`${offset[0]}in`, top:`${offset[1]}in` }}>
+                <SheetDetachGuides layout={layout} mirrorX />
+                {/* Mirror x-coordinates for long-edge duplex; keep each back upright. */}
+                {layout.offsets.slice(0, Math.min(copies, layout.offsets.length)).map((offset, index) => {
+                  const reverseX = layout.page.width - offset[0] - layout.width;
+                  return (
+                  <div key={index} style={{ position:"absolute", left:`${reverseX}in`, top:`${offset[1]}in` }}>
                     <CheckBack account={account} check={check} layoutId={layoutId} design={backDesign} />
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ) : null}
