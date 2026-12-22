@@ -1711,7 +1711,7 @@ export function CheckBack({ account, check, layoutId, design = "standard" }: {
   const margin = 0.12;
   // Keep endorsement writing within a narrow 1.5-inch strip; the remaining
   // reverse stays clear for bank processing and endorsements.
-  const stripWidth = Math.min(1.42, layout.width * 0.24);
+  const stripWidth = Math.min(1.36, layout.width * 0.24);
   const stripHeight = layout.height - margin * 2;
   return (
     <div className="check-back check-back-standard" style={{ position:"relative", width:IN(layout.width), height:IN(layout.height), boxSizing:"border-box", overflow:"hidden", background:"#fff", color:"#111827", fontFamily:"Arial, Helvetica, sans-serif", printColorAdjust:"exact", WebkitPrintColorAdjust:"exact" }}>
