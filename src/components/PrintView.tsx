@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckBack, CheckSheet, SheetDetachGuides, type CheckAccountView, type CheckView } from "@/components/CheckDocument";
+import { CheckBack, CheckSheet, SheetDetachGuides, type CheckAccountView, type CheckView, type CheckBackDesign } from "@/components/CheckDocument";
 import { getLayout, type LayoutId } from "@/lib/layouts";
 
 /**
@@ -33,8 +33,12 @@ export default function PrintView({
   clean?: boolean;
 }) {
   const [includeBack, setIncludeBack] = useState(true);
+  const [backDesign, setBackDesign] = useState<CheckBackDesign>("standard");
   const [copies, setCopies] = useState(1);
   const layout = getLayout(layoutId);
+  const personalCheck = layoutId === "wallet" || layoutId === "wallet3";
+  // On a long-edge duplex turn, the back is viewed from the opposite side.
+  // Mirror the check positions (not the artwork) so the reverse registers over the front.
 
   const dead = status === "void" || status === "stopped";
   const specimen = status === "cleared";
@@ -60,10 +64,10 @@ export default function PrintView({
           </div>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-600">
             In the browser print dialog choose <strong>Letter</strong>, <strong>Scale: 100% / Actual
-            size</strong> (never &ldquo;Fit to page&rdquo;), <strong>margins: none</strong> and turn
-            <strong> background graphics ON</strong>. Cut along the dashed{" "}
-            <strong>✂ DETACH HERE</strong> lines to separate the check from the sheet — the reverse
-            page carries the same guides so both sides cut in register.
+            size</strong> (never &ldquo;Fit to page&rdquo;), <strong>margins: none</strong>, and
+            <strong> background graphics ON</strong>. For automatic duplex, select
+            <strong> flip on long edge</strong>. Reverse positions are mirrored for registration.
+            Cut along the dashed <strong>✂ DETACH HERE</strong> guides after printing.
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
@@ -74,14 +78,23 @@ export default function PrintView({
           />
           Include reverse page
         </label>
+        {includeBack ? (
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            Back design
+            <select value={backDesign} onChange={(e) => setBackDesign(e.target.value as CheckBackDesign)} className="rounded border border-slate-300 bg-white px-2 py-1">
+              <option value="standard">{personalCheck ? "Standard Personal Back (recommended)" : "Standard Business Back (recommended)"}</option>
+              <option value="legacy">{personalCheck ? "Original Personal Back" : "Original Business Back"}</option>
+            </select>
+          </label>
+        ) : null}
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
           Instruments on sheet
           <input
             type="number"
             min={1}
-            max={3}
+            max={layout.perPage}
             value={copies}
-            onChange={(e) => setCopies(Math.min(3, Math.max(1, Number(e.target.value) || 1)))}
+            onChange={(e) => setCopies(Math.min(layout.perPage, Math.max(1, Number(e.target.value) || 1)))}
             className="w-12 rounded border border-slate-300 px-2 py-1"
           />
         </label>
@@ -158,17 +171,16 @@ export default function PrintView({
                 }}
               >
                 {/* identical cut guides so the reverse cuts in register */}
-                <SheetDetachGuides layout={layout} />
-                {/* same x/top as the fronts so duplex re-feed lines up */}
-                <div
-                  style={{
-                    position: "absolute",
-                    left: `${layout.offsets[0][0]}in`,
-                    top: `${layout.offsets[0][1]}in`,
-                  }}
-                >
-                  <CheckBack account={account} check={check} layoutId={layoutId} />
-                </div>
+                <SheetDetachGuides layout={layout} mirrorX />
+                {/* Mirror x-coordinates for long-edge duplex; keep each back upright. */}
+                {layout.offsets.slice(0, Math.min(copies, layout.offsets.length)).map((offset, index) => {
+                  const reverseX = layout.page.width - offset[0] - layout.width;
+                  return (
+                  <div key={index} style={{ position:"absolute", left:`${reverseX}in`, top:`${offset[1]}in` }}>
+                    <CheckBack account={account} check={check} layoutId={layoutId} design={backDesign} />
+                  </div>
+                  );
+                })}
               </div>
             </div>
           ) : null}

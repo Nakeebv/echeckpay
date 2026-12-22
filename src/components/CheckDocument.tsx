@@ -1389,7 +1389,7 @@ export function MicrGauge({ layoutId }: { layoutId: LayoutId }) {
 /* Check back                                                        */
 /* ------------------------------------------------------------------ */
 
-export function CheckBack({
+function LegacyCheckBack({
   account,
   check,
   layoutId,
@@ -1699,6 +1699,37 @@ export function CheckBack({
 }
 
 /* ------------------------------------------------------------------ */
+export type CheckBackDesign = "standard" | "legacy";
+
+/**
+ * Plain, high-contrast reverse. Personal and business stocks keep separate
+ * sizing/typography while using a conservative right-edge endorsement strip.
+ * The rest of the reverse is intentionally left open for bank processing.
+ */
+export function CheckBack({ account, check, layoutId, design = "standard" }: {
+  account: CheckAccountView; check: CheckView; layoutId: LayoutId; design?: CheckBackDesign;
+}) {
+  if (design === "legacy") return <LegacyCheckBack account={account} check={check} layoutId={layoutId} />;
+  const layout = LAYOUTS[layoutId] ?? getLayout(layoutId);
+  const personal = layoutId === "wallet" || layoutId === "wallet3";
+  const margin = personal ? 0.12 : 0.16;
+  const stripWidth = personal ? 1.38 : 1.48;
+  const stripHeight = layout.height - margin * 2;
+  const fontSize = personal ? "6.4pt" : "7.2pt";
+  const labelSize = personal ? "4.2pt" : "4.8pt";
+  const lineTops = personal ? [0.58, 1.18, 1.78] : [0.72, 1.42, 2.12, 2.82];
+  return (
+    <div className={personal ? "check-back check-back-personal" : "check-back check-back-business"} style={{ position:"relative", width:IN(layout.width), height:IN(layout.height), boxSizing:"border-box", overflow:"hidden", background:"#fff", color:"#111827", fontFamily:"Arial, Helvetica, sans-serif", printColorAdjust:"exact", WebkitPrintColorAdjust:"exact" }}>
+      <div style={{ position:"absolute", top:IN(margin), right:IN(margin), width:IN(stripWidth), height:IN(stripHeight), boxSizing:"border-box", border:"1.35px solid #111827", padding:personal ? "0.07in" : "0.09in", background:"#fff" }}>
+        <div style={{ fontSize, lineHeight:1.1, fontWeight:800, letterSpacing:"0.045em", color:"#111827", textAlign:"center" }}>ENDORSE HERE</div>
+        {lineTops.map((top) => (
+          <div key={top} style={{ position:"absolute", left:IN(0.08), right:IN(0.08), top:IN(top), borderBottom:"1px solid #374151" }} />
+        ))}
+        <div style={{ position:"absolute", left:IN(0.06), right:IN(0.06), bottom:IN(0.07), fontSize:labelSize, lineHeight:1.1, color:"#374151", textAlign:"center", fontWeight:600 }}>DO NOT WRITE BELOW</div>
+      </div>
+    </div>
+  );
+}
 /* Sheet imposition + stubs                                          */
 /* ------------------------------------------------------------------ */
 
@@ -1706,7 +1737,7 @@ export function CheckBack({
 /* Perforation cut guides + detach wording                            */
 /* ------------------------------------------------------------------ */
 
-const DETACH_COLOR = "#9aa4b2";
+const DETACH_COLOR = "#59636f";
 
 /**
  * Perforation-style cut guides ("broken hyphen" lines) that demarcate the
@@ -1714,7 +1745,7 @@ const DETACH_COLOR = "#9aa4b2";
  * Rendered with identical geometry on the face sheet and on the reverse page
  * so both cut out in register. Lines never enter a face's clear band.
  */
-export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
+export function SheetDetachGuides({ layout, mirrorX = false }: { layout: LayoutSpec; mirrorX?: boolean }) {
   const { page, offsets, stubs } = layout;
   const elements: ReactNode[] = [];
   const hYs: { y: number; label: boolean }[] = [];
@@ -1730,7 +1761,7 @@ export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
     hYs.push({ y: (lastBottom + page.height) / 2, label: true });
     // vertical tear line between each check and its stub + rotated wording
     stubs.forEach((s, i) => {
-      const xLine = s.x - 0.1;
+      const xLine = mirrorX ? page.width - (s.x - 0.1) : s.x - 0.1;
       elements.push(
         <div
           key={`v${i}`}
@@ -1741,7 +1772,7 @@ export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
             top: IN(offsets[i][1]),
             width: 0,
             height: IN(layout.height),
-            borderLeft: `1.2px dashed ${DETACH_COLOR}`,
+            borderLeft: `1.35px dashed ${DETACH_COLOR}`,
           }}
         />,
       );
@@ -1751,11 +1782,11 @@ export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
           aria-hidden
           style={{
             position: "absolute",
-            left: IN(xLine + 0.01),
+            ...(mirrorX ? { right: IN(page.width - xLine + 0.01) } : { left: IN(xLine + 0.01) }),
             top: IN(offsets[i][1] + 0.08),
             width: IN(0.085),
             height: IN(layout.height - 0.16),
-            writingMode: "vertical-rl",
+            writingMode: mirrorX ? "vertical-lr" : "vertical-rl",
             fontSize: "4.2pt",
             letterSpacing: "0.06em",
             color: "#59636f",
@@ -1809,7 +1840,7 @@ export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
           left: 0,
           top: IN(y),
           width: "100%",
-          borderTop: `1.2px dashed ${DETACH_COLOR}`,
+          borderTop: `1.35px dashed ${DETACH_COLOR}`,
         }}
       />,
     );

@@ -180,8 +180,22 @@ h3 {
   }
 
   .print-page {
+    display: block !important;
+    width: 8.5in !important;
+    height: 11in !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
     page-break-after: always;
     break-after: page;
+  }
+
+  .doc-shadow {
+    box-shadow: none !important;
+  }
+
+  .print-root > .print-page:first-child {
+    margin-top: 0 !important;
   }
 
   .print-page:last-child {
