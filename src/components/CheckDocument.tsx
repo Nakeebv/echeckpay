@@ -1701,27 +1701,30 @@ function LegacyCheckBack({
 /* ------------------------------------------------------------------ */
 export type CheckBackDesign = "standard" | "legacy";
 
-/** Plain, high-contrast reverse designed for dependable office-printer output. */
+/** Plain, high-contrast reverse with a compact endorsement strip and open bank area. */
 export function CheckBack({ account, check, layoutId, design = "standard" }: {
   account: CheckAccountView; check: CheckView; layoutId: LayoutId; design?: CheckBackDesign;
 }) {
   if (design === "legacy") return <LegacyCheckBack account={account} check={check} layoutId={layoutId} />;
   const layout = LAYOUTS[layoutId] ?? getLayout(layoutId);
   const compact = layout.width <= 6.1;
-  const margin = compact ? 0.16 : 0.22;
-  const boxWidth = Math.min(layout.width - margin * 2, compact ? 3.35 : 3.75);
-  const boxHeight = Math.min(1.08, layout.height * 0.46);
-  const ruleY = Math.min(layout.height - 0.48, Math.max(1.18, boxHeight + 0.12));
+  const margin = 0.12;
+  // Keep endorsement writing within a narrow 1.5-inch strip; the remaining
+  // reverse stays clear for bank processing and endorsements.
+  const stripWidth = Math.min(1.42, layout.width * 0.24);
+  const stripHeight = layout.height - margin * 2;
   return (
     <div className="check-back check-back-standard" style={{ position:"relative", width:IN(layout.width), height:IN(layout.height), boxSizing:"border-box", overflow:"hidden", background:"#fff", color:"#111827", fontFamily:"Arial, Helvetica, sans-serif", printColorAdjust:"exact", WebkitPrintColorAdjust:"exact" }}>
-      <div style={{ position:"absolute", left:IN(margin), top:IN(margin), width:IN(boxWidth), height:IN(boxHeight), boxSizing:"border-box", border:"1.35px solid #1f2937", padding:compact ? "0.07in 0.09in" : "0.09in 0.12in", background:"#fff" }}>
-        <div style={{ fontSize:compact ? "7pt" : "8pt", lineHeight:1.1, fontWeight:800, letterSpacing:"0.08em", color:"#111827" }}>ENDORSE HERE</div>
-        <div style={{ position:"absolute", left:IN(compact ? 0.1 : 0.13), right:IN(compact ? 0.1 : 0.13), bottom:IN(0.2), borderBottom:"1px solid #374151" }} />
-        <div style={{ position:"absolute", left:IN(compact ? 0.1 : 0.13), bottom:IN(0.07), fontSize:compact ? "5pt" : "5.5pt", color:"#374151" }}>PAYEE SIGNATURE</div>
+      <div style={{ position:"absolute", top:IN(margin), right:IN(margin), width:IN(stripWidth), height:IN(stripHeight), boxSizing:"border-box", border:"1.35px solid #1f2937", padding:compact ? "0.07in" : "0.09in", background:"#fff" }}>
+        <div style={{ fontSize:compact ? "6.2pt" : "7pt", lineHeight:1.1, fontWeight:800, letterSpacing:"0.06em", color:"#111827", textAlign:"center" }}>ENDORSE HERE</div>
+        {[0,1,2].map((line) => (
+          <div key={line} style={{ position:"absolute", left:IN(0.08), right:IN(0.08), top:IN(0.48 + line * (compact ? 0.55 : 0.68)), borderBottom:"1px solid #374151" }} />
+        ))}
+        <div style={{ position:"absolute", left:IN(0.08), right:IN(0.08), bottom:IN(0.08), fontSize:compact ? "4.1pt" : "4.6pt", lineHeight:1.1, color:"#374151", textAlign:"center" }}>SIGN WITH BLACK OR BLUE INK</div>
       </div>
-      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), top:IN(ruleY), borderTop:"1.5px solid #111827" }} />
-      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), top:IN(ruleY + 0.045), textAlign:"center", fontSize:compact ? "5.1pt" : "5.8pt", lineHeight:1.2, fontWeight:700, letterSpacing:"0.035em", color:"#111827", whiteSpace:"nowrap" }}>DO NOT WRITE, STAMP OR SIGN BELOW THIS LINE</div>
-      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), bottom:IN(0.1), textAlign:"center", fontSize:compact ? "4.6pt" : "5pt", letterSpacing:"0.06em", fontWeight:700, color:"#374151" }}>RESERVED FOR FINANCIAL INSTITUTION USE ONLY</div>
+      <div style={{ position:"absolute", top:IN(margin), bottom:IN(margin), right:IN(margin + stripWidth + 0.035), borderLeft:"1.4px solid #111827" }} />
+      <div style={{ position:"absolute", top:IN(margin + 0.04), left:IN(margin), right:IN(margin + stripWidth + 0.12), fontSize:compact ? "5.2pt" : "5.8pt", fontWeight:700, letterSpacing:"0.04em", color:"#111827" }}>BANK PROCESSING AREA</div>
+      <div style={{ position:"absolute", left:IN(margin), right:IN(margin + stripWidth + 0.12), bottom:IN(margin + 0.08), fontSize:compact ? "4.7pt" : "5.2pt", lineHeight:1.25, color:"#374151" }}>DO NOT WRITE OR STAMP IN THIS AREA</div>
     </div>
   );
 }
