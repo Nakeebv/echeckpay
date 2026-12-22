@@ -36,6 +36,7 @@ export default function PrintView({
   const [backDesign, setBackDesign] = useState<CheckBackDesign>("standard");
   const [copies, setCopies] = useState(1);
   const layout = getLayout(layoutId);
+  const personalCheck = layoutId === "wallet" || layoutId === "wallet3";
 
   const dead = status === "void" || status === "stopped";
   const specimen = status === "cleared";
@@ -79,8 +80,8 @@ export default function PrintView({
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
             Back design
             <select value={backDesign} onChange={(e) => setBackDesign(e.target.value as CheckBackDesign)} className="rounded border border-slate-300 bg-white px-2 py-1">
-              <option value="standard">Standard check back (recommended)</option>
-              <option value="legacy">Original eCheckPay back</option>
+              <option value="standard">{personalCheck ? "Standard Personal Back (recommended)" : "Standard Business Back (recommended)"}</option>
+              <option value="legacy">{personalCheck ? "Original Personal Back" : "Original Business Back"}</option>
             </select>
           </label>
         ) : null}
@@ -89,9 +90,9 @@ export default function PrintView({
           <input
             type="number"
             min={1}
-            max={3}
+            max={layout.perPage}
             value={copies}
-            onChange={(e) => setCopies(Math.min(3, Math.max(1, Number(e.target.value) || 1)))}
+            onChange={(e) => setCopies(Math.min(layout.perPage, Math.max(1, Number(e.target.value) || 1)))}
             className="w-12 rounded border border-slate-300 px-2 py-1"
           />
         </label>
