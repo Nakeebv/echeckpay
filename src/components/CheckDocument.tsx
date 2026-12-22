@@ -1701,9 +1701,6 @@ function LegacyCheckBack({
 /* ------------------------------------------------------------------ */
 export type CheckBackDesign = "standard" | "legacy";
 
-/** Personal and business reverses use distinct endorsement proportions and labels. */
-export type CheckBackDesign = "standard" | "legacy";
-
 /**
  * Plain, high-contrast reverse. Personal and business stocks keep separate
  * sizing/typography while using a conservative right-edge endorsement strip.
@@ -1748,7 +1745,7 @@ const DETACH_COLOR = "#59636f";
  * Rendered with identical geometry on the face sheet and on the reverse page
  * so both cut out in register. Lines never enter a face's clear band.
  */
-export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
+export function SheetDetachGuides({ layout, mirrorX = false }: { layout: LayoutSpec; mirrorX?: boolean }) {
   const { page, offsets, stubs } = layout;
   const elements: ReactNode[] = [];
   const hYs: { y: number; label: boolean }[] = [];
@@ -1764,7 +1761,7 @@ export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
     hYs.push({ y: (lastBottom + page.height) / 2, label: true });
     // vertical tear line between each check and its stub + rotated wording
     stubs.forEach((s, i) => {
-      const xLine = s.x - 0.1;
+      const xLine = mirrorX ? page.width - (s.x - 0.1) : s.x - 0.1;
       elements.push(
         <div
           key={`v${i}`}
@@ -1785,11 +1782,11 @@ export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
           aria-hidden
           style={{
             position: "absolute",
-            left: IN(xLine + 0.01),
+            ...(mirrorX ? { right: IN(page.width - xLine + 0.01) } : { left: IN(xLine + 0.01) }),
             top: IN(offsets[i][1] + 0.08),
             width: IN(0.085),
             height: IN(layout.height - 0.16),
-            writingMode: "vertical-rl",
+            writingMode: mirrorX ? "vertical-lr" : "vertical-rl",
             fontSize: "4.2pt",
             letterSpacing: "0.06em",
             color: "#59636f",
