@@ -1389,7 +1389,7 @@ export function MicrGauge({ layoutId }: { layoutId: LayoutId }) {
 /* Check back                                                        */
 /* ------------------------------------------------------------------ */
 
-export function CheckBack({
+function LegacyCheckBack({
   account,
   check,
   layoutId,
@@ -1699,6 +1699,32 @@ export function CheckBack({
 }
 
 /* ------------------------------------------------------------------ */
+export type CheckBackDesign = "standard" | "legacy";
+
+/** Plain, high-contrast reverse designed for dependable office-printer output. */
+export function CheckBack({ account, check, layoutId, design = "standard" }: {
+  account: CheckAccountView; check: CheckView; layoutId: LayoutId; design?: CheckBackDesign;
+}) {
+  if (design === "legacy") return <LegacyCheckBack account={account} check={check} layoutId={layoutId} />;
+  const layout = LAYOUTS[layoutId] ?? getLayout(layoutId);
+  const compact = layout.width <= 6.1;
+  const margin = compact ? 0.16 : 0.22;
+  const boxWidth = Math.min(layout.width - margin * 2, compact ? 3.35 : 3.75);
+  const boxHeight = Math.min(1.08, layout.height * 0.46);
+  const ruleY = Math.min(layout.height - 0.48, Math.max(1.18, boxHeight + 0.12));
+  return (
+    <div className="check-back check-back-standard" style={{ position:"relative", width:IN(layout.width), height:IN(layout.height), boxSizing:"border-box", overflow:"hidden", background:"#fff", color:"#111827", fontFamily:"Arial, Helvetica, sans-serif", printColorAdjust:"exact", WebkitPrintColorAdjust:"exact" }}>
+      <div style={{ position:"absolute", left:IN(margin), top:IN(margin), width:IN(boxWidth), height:IN(boxHeight), boxSizing:"border-box", border:"1.35px solid #1f2937", padding:compact ? "0.07in 0.09in" : "0.09in 0.12in", background:"#fff" }}>
+        <div style={{ fontSize:compact ? "7pt" : "8pt", lineHeight:1.1, fontWeight:800, letterSpacing:"0.08em", color:"#111827" }}>ENDORSE HERE</div>
+        <div style={{ position:"absolute", left:IN(compact ? 0.1 : 0.13), right:IN(compact ? 0.1 : 0.13), bottom:IN(0.2), borderBottom:"1px solid #374151" }} />
+        <div style={{ position:"absolute", left:IN(compact ? 0.1 : 0.13), bottom:IN(0.07), fontSize:compact ? "5pt" : "5.5pt", color:"#374151" }}>PAYEE SIGNATURE</div>
+      </div>
+      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), top:IN(ruleY), borderTop:"1.5px solid #111827" }} />
+      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), top:IN(ruleY + 0.045), textAlign:"center", fontSize:compact ? "5.1pt" : "5.8pt", lineHeight:1.2, fontWeight:700, letterSpacing:"0.035em", color:"#111827", whiteSpace:"nowrap" }}>DO NOT WRITE, STAMP OR SIGN BELOW THIS LINE</div>
+      <div style={{ position:"absolute", left:IN(margin), right:IN(margin), bottom:IN(0.1), textAlign:"center", fontSize:compact ? "4.6pt" : "5pt", letterSpacing:"0.06em", fontWeight:700, color:"#374151" }}>RESERVED FOR FINANCIAL INSTITUTION USE ONLY</div>
+    </div>
+  );
+}
 /* Sheet imposition + stubs                                          */
 /* ------------------------------------------------------------------ */
 
@@ -1706,7 +1732,7 @@ export function CheckBack({
 /* Perforation cut guides + detach wording                            */
 /* ------------------------------------------------------------------ */
 
-const DETACH_COLOR = "#9aa4b2";
+const DETACH_COLOR = "#59636f";
 
 /**
  * Perforation-style cut guides ("broken hyphen" lines) that demarcate the
@@ -1741,7 +1767,7 @@ export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
             top: IN(offsets[i][1]),
             width: 0,
             height: IN(layout.height),
-            borderLeft: `1.2px dashed ${DETACH_COLOR}`,
+            borderLeft: `1.35px dashed ${DETACH_COLOR}`,
           }}
         />,
       );
@@ -1809,7 +1835,7 @@ export function SheetDetachGuides({ layout }: { layout: LayoutSpec }) {
           left: 0,
           top: IN(y),
           width: "100%",
-          borderTop: `1.2px dashed ${DETACH_COLOR}`,
+          borderTop: `1.35px dashed ${DETACH_COLOR}`,
         }}
       />,
     );
